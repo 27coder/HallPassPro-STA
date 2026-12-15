@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String  @id @default(cuid())
+  name           String
+  email          String  @unique
+  password       String
+  role           String  // "student" | "teacher" | "admin"
+  teacherId      String?
+  teacher        User?   @relation("TeacherStudents", fields: [teacherId], references: [id])
+  students       User[]  @relation("TeacherStudents")
+  passes         Pass[]  @relation("StudentPasses")
+  approvedPasses Pass[]  @relation("PassApprover")
+}
+
+model Pass {
+  id         String    @id @default(cuid())
+  studentId  String
+  student    User      @relation("StudentPasses", fields: [studentId], references: [id])
+  fromRoom   String
+  to         String
+  notes      String?
+  status     String    @default("pending")
+  createdAt  DateTime  @default(now())
+  approvedAt DateTime?
+  returnedAt DateTime?
+  teacherId  String?
+  teacher    User?     @relation("PassApprover", fields: [teacherId], references: [id])
+}
