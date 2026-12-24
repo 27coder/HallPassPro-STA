@@ -1,67 +1,14 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { prisma } from './db'
-import bcrypt from 'bcryptjs'
+import { APP } from './app-config'
+import { clientIp } from './security/client-ip'
+import { logIn } from './security/login'
+import { BUSY, waitCode } from './security/login-message'
 
-const demoAccounts = {
-  'admin@example.com': {
-    password: 'admin123',
-    name: 'Admin User',
-    role: 'admin',
-  },
-  'teacher@example.com': {
-    password: 'teacher123',
-    name: 'Ms. Teacher',
-    role: 'teacher',
-  },
-  'student@example.com': {
-    password: 'student123',
-    name: 'Student User',
-    role: 'student',
-  },
-} as const
+// 12 hours
+export const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60
 
-async function ensureDemoAccounts() {
-  const adminPassword = await bcrypt.hash(demoAccounts['admin@example.com'].password, 10)
-  const teacherPassword = await bcrypt.hash(demoAccounts['teacher@example.com'].password, 10)
-  const studentPassword = await bcrypt.hash(demoAccounts['student@example.com'].password, 10)
-
-  await prisma.user.upsert({
-    where: { email: 'admin@example.com' },
-    update: {},
-    create: {
-      email: 'admin@example.com',
-      name: demoAccounts['admin@example.com'].name,
-      password: adminPassword,
-      role: demoAccounts['admin@example.com'].role,
-    },
-  })
-
-  const teacher = await prisma.user.upsert({
-    where: { email: 'teacher@example.com' },
-    update: {},
-    create: {
-      email: 'teacher@example.com',
-      name: demoAccounts['teacher@example.com'].name,
-      password: teacherPassword,
-      role: demoAccounts['teacher@example.com'].role,
-    },
-  })
-
-  await prisma.user.upsert({
-    where: { email: 'student@example.com' },
-    update: { teacherId: teacher.id },
-    create: {
-      email: 'student@example.com',
-      name: demoAccounts['student@example.com'].name,
-      password: studentPassword,
-      role: demoAccounts['student@example.com'].role,
-      teacherId: teacher.id,
-    },
-  })
-}
-
-export const authOptions: NextAuthOptions = {
+export const authOptions = {
   providers: [
     CredentialsProvider({
       name: 'credentials',
@@ -69,70 +16,36 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
+        if (!credentials?.email || !credentials?.password) return null
+
+        let result
         try {
-          if (!credentials?.email || !credentials?.password) {
-            return null
-          }
-
-          const email = credentials.email.trim().toLowerCase()
-
-          let user = await prisma.user.findUnique({ where: { email } })
-          if (!user) {
-            if (process.env.ENABLE_DEMO_ACCOUNTS !== 'true') {
-              return null
-            }
-
-            const demoAccount = demoAccounts[email as keyof typeof demoAccounts]
-
-            if (!demoAccount || credentials.password !== demoAccount.password) {
-              return null
-            }
-
-            await ensureDemoAccounts()
-            user = await prisma.user.findUnique({ where: { email } })
-
-            if (!user) {
-              return null
-            }
-          }
-
-          const isPasswordValid = await bcrypt.compare(credentials.password, user.password)
-          if (!isPasswordValid) {
-            return null
-          }
-
-          return { id: user.id, name: user.name, email: user.email, role: user.role }
-        } catch (error) {
-          console.error('Auth error:', error)
-          return null
+          result = await logIn(credentials.email, credentials.password, clientIp(req.headers))
+        } catch {
+          // Never log the error itself: it can contain the email.
+          console.error('Login failed: the database did not answer')
+          throw new Error(BUSY)
         }
+        if (result.status === 'wait') throw new Error(waitCode(result.minutes))
+        return result.status === 'ok' ? result.user : null
       },
     }),
   ],
   callbacks: {
+    // Store only what lib/session.ts needs to look the user up. The app's name is there so a
+    // login from one app never works in another, even with the same NEXTAUTH_SECRET.
     async jwt({ token, user }) {
-      if (user) {
-        token.role = user.role
-        token.id = user.id
-      }
-      return token
+      if (user) return { app: APP, id: user.id, tokenVersion: user.tokenVersion, loginAt: Date.now() }
+      if (token.app !== APP) return {}
+      return { app: APP, id: token.id, tokenVersion: token.tokenVersion, loginAt: token.loginAt }
     },
     async session({ session, token }) {
-      if (token?.role) {
-        session.user.role = token.role as string
-      }
-      if (token?.id) {
-        session.user.id = token.id as string
-      }
+      session.user = { id: token.id, tokenVersion: token.tokenVersion, loginAt: token.loginAt }
       return session
     },
   },
-  pages: {
-    signIn: '/login',
-  },
+  pages: { signIn: '/login' },
   secret: process.env.NEXTAUTH_SECRET,
-  session: {
-    strategy: 'jwt',
-  },
-}
+  session: { strategy: 'jwt', maxAge: SESSION_MAX_AGE_SECONDS },
+} satisfies NextAuthOptions

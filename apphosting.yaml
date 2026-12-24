@@ -1,0 +1,33 @@
+# Settings for Firebase App Hosting (optional — only needed if deploying on Firebase App Hosting + Cloud SQL).
+# If you self-host on another platform or standard PostgreSQL, you can ignore or remove this file; see docs/deploy.md.
+# This file is public, so no passwords, keys or addresses in here.
+runConfig:
+  # 0 costs the least, but the first visit after a quiet time takes a few seconds. 1 keeps the app awake.
+  minInstances: 0
+  # Each one opens up to 4 connections to the database, and twice as many copies run during a rollout.
+  # The smallest database allows 25 in total. See docs/deploy.md before you raise this.
+  maxInstances: 2
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024
+
+env:
+  # From Google Secret Manager. Every app has its own.
+  - variable: DATABASE_URL
+    secret: STA_DATABASE_URL
+    availability: [RUNTIME]
+  - variable: NEXTAUTH_SECRET
+    secret: STA_NEXTAUTH_SECRET
+    availability: [RUNTIME]
+
+  - variable: SCHOOL_TIME_ZONE
+    value: America/New_York
+    availability: [RUNTIME]
+  # App Hosting writes the visitor's address in this header itself.
+  - variable: CLIENT_IP_HEADER
+    value: x-fah-client-ip
+    availability: [RUNTIME]
+
+  # NEXTAUTH_URL, the public address of the app, is set in the Firebase console.
+  # INSTANCE_CONNECTION_NAME too: which Cloud SQL database server to use.
+  # So is DEMO_MODE, and only for a demo with made-up data.
