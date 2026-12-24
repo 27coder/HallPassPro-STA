@@ -2,6 +2,10 @@
 
 For the school and its district, so that they can decide what they need. This is a description of the software, not legal advice.
 
+## Self-hosting and data ownership
+
+Schools deploy and **self-host their own copy** of this app and its database. The school owns and controls all data stored in its deployment. The project authors do not host, operate, access, or receive any school or student data.
+
 ## What is stored
 
 | What | Details |

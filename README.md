@@ -5,14 +5,33 @@ The classic 3-role hall pass workflow:
 2. **Teacher** approves, denies, or confirms return, for their own requests or for any student they look up (sees live timers, overdue alerts, and admin hold warnings).
 3. **Admin** sees every pass across the school, views analytics/insights, **overrides** teacher decisions (approve/deny/recall/force-return) with a reason, manages staff, students and destinations, places/lifts **student holds** with reasons & optional expiration, and tracks every action in an audit log.
 
+## Choosing the Right Version (STA vs. TA vs. STDA)
+
+**This repo is `STA` (Student → Teacher → Admin).** Pick one version for your school — each runs standalone with its own database:
+
+| Repo | Workflow | Student Logins? | Best When Your School Wants... |
+| --- | --- | --- | --- |
+| **[HallPassPro-TA](https://github.com/27coder/HallPassPro-TA)** | Teacher → Admin | No (roster only) | Minimal friction, younger students (e.g. under 13 / COPPA), or teachers controlling pass creation directly without student accounts. |
+| **[HallPassPro-STA](https://github.com/27coder/HallPassPro-STA)** *(this repo)* | Student → Teacher → Admin | Yes | Students requesting their own passes with teacher approval/denial, without needing staff stationed at every destination. |
+| **[HallPassPro-STDA](https://github.com/27coder/HallPassPro-STDA)** | Student → Teacher → Destination → Admin | Yes | Two-point accountability (transit out, desk check-in, send back, return) and live destination capacity limits where desks (nurse, library, office) are staffed. |
+
+## Self-Hosting, Ownership & Maintenance Policy
+
+This is an unpaid, community/student-maintained open-source project released under the [MIT License](LICENSE) and provided **"as is"** with no warranty.
+
+- **Self-hosted & school-owned data:** Your school hosts its own instance and database and owns all student data. The authors do not host, access, or receive any data from your deployment.
+- **No ongoing support or security patching:** The authors do not actively monitor CVEs or commit to patching, triaging security reports, or meeting response deadlines. Any school deploying this app is responsible for reviewing the code, keeping dependencies updated, and securing its own deployment (see [SECURITY.md](SECURITY.md)).
+
 ## Setup
 
+Requires **Node.js `>=22 <25`** (CI runs Node `24`) and PostgreSQL.
+
 1. `npm ci`
-2. Copy `.env.example` to `.env` and set `DATABASE_URL` and `NEXTAUTH_SECRET`. Use a database that only this app uses.
+2. Copy `.env.example` to `.env` (**not** `.env.local` — the CLI scripts load `.env`) and set `DATABASE_URL` and `NEXTAUTH_SECRET`. Use a database that only this app uses.
    For Cloud SQL, the database in a Firebase project, follow [`docs/deploy.md`](docs/deploy.md) instead.
 3. `npx prisma migrate deploy`. If the database was set up with `db push` before, start with an empty one.
 4. Then one of:
-   - **Demo, fake data only:** set `DEMO_MODE`, `ALLOW_DEMO_SEED` and `DEMO_SEED_TARGET` (`user@host/database` from your `DATABASE_URL`), then `npm run seed`.
+   - **Demo, fake data only:** set `DEMO_MODE`, `ALLOW_DEMO_SEED` and `DEMO_SEED_TARGET` (`user@host[:port]/database` from your `DATABASE_URL`, or `user@project:region:instance/database` for Cloud SQL), then `npm run seed`.
    - **Real use:** leave those unset and run `node scripts/create-admin.js`. That admin adds everyone else in the app.
 5. `npm run dev` (runs on http://localhost:3001)
 
@@ -38,7 +57,7 @@ confirmed the return. Set `SCHOOL_TIME_ZONE` so the day starts at the right time
 
 ## Checks
 
-`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build`. GitHub runs them on every pull request.
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build`. GitHub Actions runs them on pull requests and pushes to `main`.
 
 ## Demo Accounts
 
@@ -50,8 +69,9 @@ These exist only after seeding. The login page lists them only when `DEMO_MODE` 
 - **Student (Alex Morgan):** `student@example.com` / `student123`
 - **Student on Hold (Jordan Lee):** `jordan@example.com` / `student123`
 
-## Security & Privacy
+## License, Security & Privacy
 
+- [License (MIT)](LICENSE)
 - [What is stored, and who sees it](docs/privacy.md)
-- [Security](SECURITY.md)
+- [Security & maintenance policy](SECURITY.md)
 - [Putting this app online](docs/deploy.md)

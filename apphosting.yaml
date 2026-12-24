@@ -1,5 +1,6 @@
-# Settings for Firebase App Hosting. This file is public, so no passwords, keys or addresses in here.
-# How to deploy: docs/deploy.md
+# Settings for Firebase App Hosting (optional — only needed if deploying on Firebase App Hosting + Cloud SQL).
+# If you self-host on another platform or standard PostgreSQL, you can ignore or remove this file; see docs/deploy.md.
+# This file is public, so no passwords, keys or addresses in here.
 runConfig:
   # 0 costs the least, but the first visit after a quiet time takes a few seconds. 1 keeps the app awake.
   minInstances: 0

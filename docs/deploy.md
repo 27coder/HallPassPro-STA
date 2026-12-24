@@ -228,3 +228,35 @@ Every size allows a fixed number of connections, for all apps on it together. So
 - **Another PostgreSQL**, for example on your own computer or at Neon: leave `INSTANCE_CONNECTION_NAME` out, and put the normal address in `DATABASE_URL`.
 - **Another hosting:** set `CLIENT_IP_HEADER` to the header in which that company always writes the visitor's address itself. If there is none, leave it out.
 - **Own address**, such as `passes.school.org`: add it in the console, change `NEXTAUTH_URL`, and do step 9 again.
+
+## Self-hosting, data ownership, and maintenance
+
+Each school deploys and **self-hosts its own instance and database** under the MIT License (`LICENSE`). The school owns and controls all of its data — the project authors do not host it, access it, or provide ongoing patching or SLA support. Your IT team owns reviewing the code, updating dependencies, configuring backups, and securing the deployment.
+
+## Requirements and environment variables
+
+- **Node.js:** `>=22 <25` (per `package.json` `engines`; CI runs Node `24`).
+- **Env file location:** local scripts (`scripts/db-target.js`, `create-admin.js`, `unlock-login.js`, `prisma.js`, `seed.js`) load `.env` — **not** `.env.local`.
+- **Sessions:** JWT sessions with a hard 12-hour lifetime (`SESSION_MAX_AGE_SECONDS`), re-checked against the database on every request. Changing a password increments `tokenVersion` and signs out all existing sessions. A per-app `app` claim prevents a session cookie from working across STA, TA, and STDA.
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Yes | — | PostgreSQL connection URL. When `INSTANCE_CONNECTION_NAME` is set, host must be `localhost` with no port (and no `?host=` query param). |
+| `NEXTAUTH_SECRET` | Yes | — | Random secret signing session JWTs. Give every app its own unique value. |
+| `NEXTAUTH_URL` | Yes (prod) | `http://localhost:<port>` | Full public origin (e.g. `https://passes.school.org`), no trailing slash. |
+| `INSTANCE_CONNECTION_NAME` | Cloud SQL only | Unset | Format `project:region:instance`. Leave unset for standard/local/managed PostgreSQL. |
+| `SCHOOL_TIME_ZONE` | No | `America/New_York` | IANA timezone name. A typo breaks `next build` (`Invalid time zone specified`). |
+| `CLIENT_IP_HEADER` | No | Unset | Header name the host always overwrites with the client IP (`x-fah-client-ip` on App Hosting). Leave unset unless your proxy guarantees it. |
+| `DEMO_MODE` | No | `false` | Set `"true"` **only** on fake-data demos (shows demo credentials and warning banner). |
+| `ALLOW_DEMO_SEED` | Seed only | Unset | Must be `"true"` for `npm run seed` to execute. |
+| `DEMO_SEED_TARGET` | Seed only | Unset | Must match `user@host[:port]/database` (or `user@project:region:instance/database` for Cloud SQL) exactly. |
+
+## Cloud assumptions (`apphosting.yaml` and `lib/cloud-sql.js`)
+
+The Firebase/Cloud SQL files are **optional**:
+
+- **`apphosting.yaml`** assumes Firebase App Hosting with Google Secret Manager secrets (`<APP>_DATABASE_URL`, `<APP>_NEXTAUTH_SECRET`), `CLIENT_IP_HEADER: x-fah-client-ip`, `SCHOOL_TIME_ZONE: America/New_York`, and `maxInstances: 2` (sized for `db-f1-micro`'s 25-connection cap with 4 connections per instance).
+- **`lib/cloud-sql.js`** is invoked by `instrumentation.ts` once at server startup (and by `scripts/prisma.js` / `scripts/db-target.js`).
+  - When `INSTANCE_CONNECTION_NAME` is **unset**, it returns immediately and Prisma connects straight to `DATABASE_URL` — so local Postgres, Docker, Neon, Supabase, RDS, or school-hosted Postgres all work out of the box.
+  - When `INSTANCE_CONNECTION_NAME` is **set**, it validates `DATABASE_URL`, opens Google's encrypted Cloud SQL connector, starts a loopback proxy on `127.0.0.1` (random free port, `sslmode=disable` on loopback only), defaults `connection_limit=4` and `connect_timeout=10`, and exits non-zero on misconfiguration so bad rollouts fail fast.
+- **Deploying on another host (Docker, VM, Railway, Render, Vercel, etc.):** leave `INSTANCE_CONNECTION_NAME` unset, set a normal `DATABASE_URL` (with `?sslmode=require` if needed), ignore or remove `apphosting.yaml`, set `CLIENT_IP_HEADER` only if your proxy always overwrites it, then run `npm ci`, `npx prisma migrate deploy`, `node scripts/create-admin.js`, `npm run build`, and `npm start` on Node `>=22 <25`.
