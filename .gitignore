@@ -7,3 +7,5 @@ node_modules/
 Thumbs.db
 *.db
 *.sqlite
+# Written by `next dev` for AI tools
+AGENTS.md

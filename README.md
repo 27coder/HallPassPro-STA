@@ -9,7 +9,7 @@ The classic 3-role hall pass workflow:
 
 1. `npm ci`
 2. Copy `.env.example` to `.env` and set `DATABASE_URL` and `NEXTAUTH_SECRET`. Use a database that only this app uses.
-   For Cloud SQL, the database in a Firebase project, follow [`docs/deploy.md`](../docs/deploy.md) instead.
+   For Cloud SQL, the database in a Firebase project, follow [`docs/deploy.md`](docs/deploy.md) instead.
 3. `npx prisma migrate deploy`. If the database was set up with `db push` before, start with an empty one.
 4. Then one of:
    - **Demo, fake data only:** set `DEMO_MODE`, `ALLOW_DEMO_SEED` and `DEMO_SEED_TARGET` (`user@host/database` from your `DATABASE_URL`), then `npm run seed`.
@@ -34,12 +34,7 @@ confirmed the return. Set `SCHOOL_TIME_ZONE` so the day starts at the right time
 - `lib/passes.ts`: how this app stores passes. `lib/students.ts`: the same for students.
 - `lib/app-config.ts`: the words and roles that differ between the three apps.
 - `components/`: the shared parts of the screens.
-- Guides for the people who use it are in [`docs/guides`](../docs/guides).
-
-## Shared files
-
-Some files are the same in all three apps. `scripts/sync-shared.mjs` in the main folder lists them, and says which app each one comes from. Edit it there only, then run
-`node scripts/sync-shared.mjs` there.
+- Guides for the people who use it are in [`docs/guides`](docs/guides).
 
 ## Checks
 
@@ -54,3 +49,9 @@ These exist only after seeding. The login page lists them only when `DEMO_MODE` 
 - **Teacher (Mr. Chen, Rm 204):** `teacher2@example.com` / `teacher123`
 - **Student (Alex Morgan):** `student@example.com` / `student123`
 - **Student on Hold (Jordan Lee):** `jordan@example.com` / `student123`
+
+## Security & Privacy
+
+- [What is stored, and who sees it](docs/privacy.md)
+- [Security](SECURITY.md)
+- [Putting this app online](docs/deploy.md)
